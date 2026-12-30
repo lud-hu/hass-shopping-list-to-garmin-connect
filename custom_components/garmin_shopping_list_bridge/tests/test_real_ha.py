@@ -166,14 +166,18 @@ class RealHaTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status, 200)
         return await result.json()
 
-    async def test_real_services_include_completed_and_replay_survives_reload(self):
+    async def test_real_services_exclude_completed_and_replay_survives_reload(self):
         result = await self.client.get(f"{PREFIX}/items", headers=self.headers)
         self.assertEqual(result.status, 200)
-        self.assertEqual(len((await result.json())["items"]), 2)
+        self.assertEqual(
+            [item["uid"] for item in (await result.json())["items"]], ["uid-1"]
+        )
         result = await self.client.post(
             f"{PREFIX}/complete", headers=self.headers, json=self.body
         )
         self.assertEqual(result.status, 200)
+        snapshot = await self.client.get(f"{PREFIX}/items", headers=self.headers)
+        self.assertEqual((await snapshot.json())["items"], [])
         await integration.async_unload_entry(self.hass, self.entry)
         self.assertFalse(self.runtime.active)
         await integration.async_setup_entry(self.hass, self.entry)
@@ -183,6 +187,47 @@ class RealHaTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue((await result.json())["replayed"])
         self.assertEqual(self.entity.updates, ["uid-1"])
+
+    async def test_large_completed_history_does_not_limit_real_reads_or_writes(self):
+        self.entity._attr_todo_items.extend(
+            todo.TodoItem(
+                uid=f"old-{index}",
+                summary="x" * 1000,
+                status=todo.TodoItemStatus.COMPLETED,
+            )
+            for index in range(1000)
+        )
+        result = await self.client.get(f"{PREFIX}/items", headers=self.headers)
+        self.assertEqual(result.status, 200)
+        self.assertEqual(len((await result.json())["items"]), 1)
+        self.assertLess(len(await result.read()), 1000)
+        result = await self.client.post(
+            f"{PREFIX}/complete", headers=self.headers, json=self.body
+        )
+        self.assertEqual(result.status, 200)
+        self.assertEqual(self.entity.updates, ["uid-1"])
+        result = await self.client.get(f"{PREFIX}/items", headers=self.headers)
+        self.assertEqual(result.status, 200)
+        self.assertEqual((await result.json())["items"], [])
+
+    async def test_completed_history_ambiguity_is_rejected_by_real_services(self):
+        self.entity._attr_todo_items.insert(
+            0,
+            todo.TodoItem(
+                uid="old-item",
+                summary="uid-1",
+                status=todo.TodoItemStatus.COMPLETED,
+            ),
+        )
+        result = await self.client.get(f"{PREFIX}/items", headers=self.headers)
+        self.assertEqual(len((await result.json())["items"]), 1)
+        result = await self.client.post(
+            f"{PREFIX}/complete", headers=self.headers, json=self.body
+        )
+        self.assertEqual(result.status, 409)
+        self.assertEqual((await result.json())["error"], "ambiguous_item_identifier")
+        self.assertEqual(self.entity.updates, [])
+        self.assertEqual(self.runtime.data["receipts"], {})
 
     async def test_real_service_ambiguity_is_rejected_without_receipt(self):
         self.entity._attr_todo_items.insert(

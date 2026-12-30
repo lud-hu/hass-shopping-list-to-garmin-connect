@@ -3,6 +3,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 
 spec = importlib.util.spec_from_file_location(
@@ -65,6 +66,46 @@ class HelperTests(unittest.TestCase):
         ):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 helper.checked_list(data, "binding")
+
+    def run_completion(self, fresh_items):
+        initial = {
+            "api_version": 1,
+            "binding_id": "binding",
+            "items": [{"uid": "one", "summary": "Milk", "status": "needs_action"}],
+        }
+        receipt = {
+            "operation_id": "operation",
+            "uid": "one",
+            "result": "completed",
+            "replayed": False,
+        }
+        fresh = {**initial, "items": fresh_items}
+        with (
+            patch.object(helper, "call", side_effect=[initial, receipt, fresh]),
+            patch.object(helper.uuid, "uuid4", return_value="operation"),
+            patch.object(helper.getpass, "getpass", return_value="fake-watch-secret"),
+            patch(
+                "builtins.input",
+                side_effect=[
+                    "https://ha.example.org",
+                    "key",
+                    "binding",
+                    "1",
+                    "COMPLETE",
+                ],
+            ),
+            patch("builtins.print"),
+        ):
+            helper.main()
+
+    def test_completion_accepts_item_absent_from_open_snapshot(self):
+        self.run_completion([])
+
+    def test_completion_rejects_concurrent_reopen(self):
+        with self.assertRaisesRegex(ValueError, "still unchecked"):
+            self.run_completion(
+                [{"uid": "one", "summary": "Milk", "status": "needs_action"}]
+            )
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
 This is an initial implementation, not an independently audited security product. Test with a disposable list before relying on it. Keep Home Assistant, its custom integrations, the phone and watch updated. A custom integration executes with HA's process privileges: installing this code is itself a trust decision.
 
-The watch receives a random, integration-specific bearer credential. It authorizes exactly two operations against one immutable server-side entity: read its items and complete an existing UID. It cannot create, delete, rename, reopen, call arbitrary services, select a different entity or authenticate to HA's ordinary API. It does disclose both open and completed shopping items for reconciliation.
+The watch receives a random, integration-specific bearer credential. It authorizes exactly two operations against one immutable server-side entity: read its unchecked items and complete an existing UID. It cannot create, delete, rename, reopen, call arbitrary services, select a different entity or authenticate to HA's ordinary API. Completed shopping items are not included in list responses. The server may inspect completed history internally to verify completion, resolve operation receipts and reject ambiguous item identifiers.
 
 HA has no documented shopping-list-only scope for its ordinary long-lived access tokens. The watch therefore never needs one, and the integration uses in-process to-do services without an HA token. Only the two device views opt out of normal HA authentication, and both require the custom credential independently.
 
@@ -16,7 +16,7 @@ HA has no documented shopping-list-only scope for its ordinary long-lived access
 - TLS is mandatory in watch configuration and the test helper. The helper disallows redirects and environment proxies. The deployed HA/proxy/tunnel must protect the connection; the integration does not add TLS or change HA's listener configuration.
 - Credentials stay in headers, never URL parameters. Application code does not log secrets or provider errors. All integration-generated device responses use `Cache-Control: no-store`; no wildcard CORS.
 - Exact completion schemas, duplicate-key rejection, 2,048-byte request ceiling, bounded identifiers and a 10-second body read deadline. No arbitrary URL, domain, service, status or target is accepted.
-- Complete list validation, no partial success/truncation: at most 100 total items, 20,000 UTF-8 response bytes, 128-character UIDs and 256-character summaries. Descriptions and provider metadata are omitted.
+- Complete open-set validation, no partial success/truncation: at most 100 unchecked items, 20,000 UTF-8 response bytes, 128-character UIDs and 256-character summaries. Completed history is excluded before these watch limits are applied. Internal completion/identity checks do not serialize the full history to the watch or apply watch payload limits to unrelated completed items. Descriptions and provider metadata are omitted.
 - Bounded global pre-authentication rate limiter (600 requests/minute), and 60 authenticated requests/minute per entry. Rate state does not grow with attacker-chosen IDs. Wrong secrets do not consume a known credential's private quota.
 - Per-entry serialized access, reauthentication after awaited work and fail-closed unload. No retained runtime continues to authorize a removed integration.
 - Atomic HA storage with fresh read-back verification before acknowledging writes; storage failures disable the runtime. Canceled writes are drained before releasing the operation lock.

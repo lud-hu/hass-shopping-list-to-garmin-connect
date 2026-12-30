@@ -81,6 +81,90 @@ function neverSentCompletedIsReconciled(logger) {
 }
 
 (:test)
+function openOnlyEmptyDropsUnsent(logger) {
+    var engine = new TestSyncEngine();
+    engine.queue["ops"].add(engine.intent(false));
+    var data = engine.list("needs_action");
+    data["items"] = [];
+    engine.receive(engine.generation, null, 200, data);
+    Test.assertEqual(engine.pendingCount(), 0);
+    Test.assertEqual(engine.values["queue.v1"]["ops"].size(), 0);
+    Test.assertEqual(engine.visibleItems().size(), 0);
+    Test.assertEqual(engine.requests.size(), 0);
+    return true;
+}
+
+(:test)
+function openOnlyAbsentRetrievesReceipt(logger) {
+    var engine = new TestSyncEngine();
+    var op = engine.intent(true);
+    engine.queue["ops"].add(op);
+    engine.tick();
+    Test.assert(engine.requests[0] == null);
+    var data = engine.list("needs_action");
+    data["items"] = [];
+    engine.receive(engine.generation, null, 200, data);
+    Test.assertEqual(engine.pendingCount(), 1);
+    Test.assertEqual(engine.requests[1]["operation_id"], "install-1");
+    Test.assertEqual(engine.requests[1]["uid"], "milk");
+    engine.receive(engine.generation, engine.requests[1], 200,
+        {"operation_id" => "install-1", "uid" => "milk", "result" => "completed", "replayed" => true});
+    Test.assertEqual(engine.values["queue.v1"]["ops"].size(), 0);
+    Test.assertEqual(engine.requests.size(), 3);
+    Test.assert(engine.requests[2] == null);
+    engine.receive(engine.generation, null, 200, data);
+    Test.assertEqual(engine.visibleItems().size(), 0);
+    return true;
+}
+
+(:test)
+function lostReplyReopenedRetrievesReceipt(logger) {
+    var engine = new TestSyncEngine();
+    engine.complete("milk");
+    engine.receive(engine.generation, null, 200, engine.list("needs_action"));
+    var op = engine.requests[1];
+    Test.assert(engine.values["queue.v1"]["ops"][0]["attempted"]);
+    engine.receive(engine.generation, op, -1, null);
+    engine.clock += 5;
+    engine.tick();
+    Test.assertEqual(engine.requests.size(), 3);
+    Test.assert(engine.requests[2] == null);
+    engine.receive(engine.generation, null, 200, engine.list("needs_action"));
+    Test.assertEqual(engine.requests[3]["operation_id"], op["operation_id"]);
+    Test.assertEqual(engine.requests[3]["uid"], "milk");
+    engine.receive(engine.generation, engine.requests[3], 200,
+        {"operation_id" => op["operation_id"], "uid" => "milk", "result" => "completed", "replayed" => true});
+    Test.assertEqual(engine.values["queue.v1"]["ops"].size(), 0);
+    Test.assertEqual(engine.requests.size(), 5);
+    Test.assert(engine.requests[4] == null);
+    engine.receive(engine.generation, null, 200, engine.list("needs_action"));
+    Test.assertEqual(engine.visibleItems().size(), 1);
+    Test.assert(!engine.pending("milk"));
+    Test.assertEqual(engine.requests.size(), 5);
+    return true;
+}
+
+(:test)
+function openItemLimit(logger) {
+    var engine = new TestSyncEngine();
+    var data = engine.list("needs_action");
+    data["items"] = [];
+    for (var i = 0; i < 100; i++) {
+        data["items"].add({"uid" => "item-" + i.toString(), "summary" => "Milk", "status" => "needs_action"});
+    }
+    Test.assert(engine.validList(data));
+    engine.receive(engine.generation, null, 200, data);
+    Test.assertEqual(engine.visibleItems().size(), 100);
+    Test.assert(engine.queue["halt"] == null);
+    data["items"].add({"uid" => "item-100", "summary" => "Milk", "status" => "needs_action"});
+    Test.assert(!engine.validList(data));
+    engine.receive(engine.generation, null, 200, data);
+    Test.assert(engine.queue["halt"] != null);
+    Test.assertEqual(engine.requests.size(), 0);
+    return true;
+}
+
+(:test)
 function oldWorkNeedsApproval(logger) {
     var engine = new TestSyncEngine();
     var op = engine.intent(true);

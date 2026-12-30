@@ -175,16 +175,96 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status, 200)
         data = self.decoded(result)
         self.assertEqual(data["api_version"], 1)
-        self.assertEqual(len(data["items"]), 2)
+        self.assertEqual(len(data["items"]), 1)
+        self.assertEqual(data["items"][0]["uid"], "uid-1")
+        self.assertNotIn(b"Eggs", result.body)
         self.assertEqual(
             self.calls[0],
             (
                 "todo",
                 "get_items",
-                {"entity_id": "todo.test"},
+                {"entity_id": "todo.test", "status": ["needs_action"]},
                 {"blocking": True, "return_response": True},
             ),
         )
+
+    async def test_completed_history_uses_no_watch_budget(self):
+        self.list.extend(
+            {"uid": f"old-{index}", "summary": "x" * 1000, "status": "completed"}
+            for index in range(1000)
+        )
+        result = await self.items_view.get(Request())
+        self.assertEqual(result.status, 200)
+        self.assertEqual(len(self.decoded(result)["items"]), 1)
+        self.assertLess(len(result.body), 1000)
+        result = await self.complete_view.post(self.post_request())
+        self.assertEqual(result.status, 200)
+        self.assertEqual(self.update_count, 1)
+        self.assertEqual(self.list[0]["status"], "completed")
+        self.assertTrue(all(item["status"] == "completed" for item in self.list[1:]))
+        result = await self.items_view.get(Request())
+        self.assertEqual(result.status, 200)
+        self.assertEqual(self.decoded(result)["items"], [])
+
+    async def test_open_limit_ignores_completed_history(self):
+        self.list = [
+            {"uid": f"open-{index}", "summary": "Milk", "status": "needs_action"}
+            for index in range(100)
+        ] + [
+            {"uid": f"old-{index}", "summary": "x" * 1000, "status": "completed"}
+            for index in range(1000)
+        ]
+        result = await self.items_view.get(Request())
+        self.assertEqual(result.status, 200)
+        self.assertEqual(len(self.decoded(result)["items"]), 100)
+        self.list.append(
+            {"uid": "one-too-many", "summary": "Milk", "status": "needs_action"}
+        )
+        result = await self.items_view.get(Request())
+        self.assertEqual(result.status, 413)
+        self.assertEqual(self.decoded(result)["error"], "too_many_items")
+
+    async def test_completed_item_receipt_without_mutation(self):
+        self.list[0]["status"] = "completed"
+        first = await self.complete_view.post(self.post_request())
+        self.assertEqual(first.status, 200)
+        self.assertFalse(self.decoded(first)["replayed"])
+        replay = await self.complete_view.post(self.post_request())
+        self.assertEqual(replay.status, 200)
+        self.assertTrue(self.decoded(replay)["replayed"])
+        self.assertEqual(self.update_count, 0)
+
+    async def test_completed_history_ambiguity_still_blocks_mutation(self):
+        self.list.insert(0, {"uid": "other", "summary": "uid-1", "status": "completed"})
+        result = await self.items_view.get(Request())
+        self.assertEqual(len(self.decoded(result)["items"]), 1)
+        result = await self.complete_view.post(self.post_request())
+        self.assertEqual(result.status, 409)
+        self.assertEqual(self.decoded(result)["error"], "ambiguous_item_identifier")
+        self.assertEqual(self.update_count, 0)
+        self.assertEqual(self.store.history, [])
+
+    async def test_duplicate_target_uids_fail_closed(self):
+        self.list.append({"uid": "uid-1", "summary": "Other", "status": "completed"})
+        result = await self.complete_view.post(self.post_request())
+        self.assertEqual(result.status, 503)
+        self.assertEqual(self.update_count, 0)
+        self.assertEqual(self.store.history, [])
+
+    async def test_update_must_confirm_completed_status_not_just_absence(self):
+        service = self.hass.services.async_call
+
+        async def delete_instead_of_complete(domain, name, data, **kwargs):
+            if name == "update_item":
+                self.list = []
+                return None
+            return await service(domain, name, data, **kwargs)
+
+        self.hass.services.async_call = delete_instead_of_complete
+        result = await self.complete_view.post(self.post_request())
+        self.assertEqual(result.status, 409)
+        self.assertEqual(self.decoded(result)["error"], "completion_not_verified")
+        self.assertEqual(self.store.data["receipts"]["op-1"]["state"], "pending")
 
     async def test_restart_replay_does_not_complete_reopened_item(self):
         first = await self.complete_view.post(self.post_request())
@@ -282,7 +362,7 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
             (self.list * 101, 413),
             (
                 [
-                    {"uid": str(i), "summary": "a" * 256, "status": "completed"}
+                    {"uid": str(i), "summary": "a" * 256, "status": "needs_action"}
                     for i in range(100)
                 ],
                 413,

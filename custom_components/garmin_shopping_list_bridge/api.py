@@ -148,8 +148,10 @@ class BridgeView(HomeAssistantView):
             # Provider errors can contain private data. Do not log or return them.
             return response({"error": "data_unavailable"}, 503)
 
-    async def items(self, runtime: EntryRuntime) -> dict[str, Any]:
-        """Validate the entire list, including completed entries, without truncation."""
+    async def fetch_items(
+        self, runtime: EntryRuntime, *, only_open: bool = False
+    ) -> tuple[str, list[dict[str, Any]]]:
+        """Use full history only for internal identity and completion checks."""
         state = self.hass.states.get(runtime.entity_id)
         if (
             state is None
@@ -162,10 +164,13 @@ class BridgeView(HomeAssistantView):
             if isinstance(title, str) and len(title) > MAX_SUMMARY:
                 raise BridgeError(413, "title_too_large")
             raise BridgeError(503, "invalid_list_data")
+        data: dict[str, Any] = {"entity_id": runtime.entity_id}
+        if only_open:
+            data["status"] = ["needs_action"]
         result = await self.hass.services.async_call(
             "todo",
             "get_items",
-            {"entity_id": runtime.entity_id},
+            data,
             blocking=True,
             return_response=True,
         )
@@ -173,15 +178,21 @@ class BridgeView(HomeAssistantView):
             not isinstance(result, dict)
             or not isinstance(entity_result := result.get(runtime.entity_id), dict)
             or not isinstance(raw_items := entity_result.get("items"), list)
+            or any(not isinstance(item, dict) for item in raw_items)
         ):
             raise BridgeError(503, "invalid_list_data")
+        return title, raw_items
+
+    async def items(self, runtime: EntryRuntime) -> dict[str, Any]:
+        """Return the complete open set; completed history uses no watch budget."""
+        title, raw_items = await self.fetch_items(runtime, only_open=True)
+        # Also filter defensively if a provider returns completed entries anyway.
+        raw_items = [item for item in raw_items if item.get("status") != "completed"]
         if len(raw_items) > MAX_ITEMS:
             raise BridgeError(413, "too_many_items")
         items = []
         seen = set()
         for item in raw_items:
-            if not isinstance(item, dict):
-                raise BridgeError(503, "invalid_list_data")
             uid, summary, status = (
                 item.get("uid"),
                 item.get("summary"),
@@ -197,7 +208,7 @@ class BridgeView(HomeAssistantView):
             if (
                 not valid_text(uid, MAX_UID)
                 or not valid_text(summary, MAX_SUMMARY)
-                or status not in ("needs_action", "completed")
+                or status != "needs_action"
                 or uid in seen
             ):
                 raise BridgeError(503, "invalid_list_data")
@@ -219,6 +230,30 @@ class BridgeView(HomeAssistantView):
         ):
             raise BridgeError(413, "response_too_large")
         return payload
+
+    async def find_item(self, runtime: EntryRuntime, uid: str) -> dict[str, Any] | None:
+        """Inspect history without applying watch transport limits to old items."""
+        _, items = await self.fetch_items(runtime)
+        found = None
+        first_match = None
+        for item in items:
+            if first_match is None and uid in (item.get("uid"), item.get("summary")):
+                first_match = item
+            if item.get("uid") == uid:
+                if found is not None or item.get("status") not in (
+                    "needs_action",
+                    "completed",
+                ):
+                    raise BridgeError(503, "invalid_list_data")
+                found = item
+        # HA updates the first UID OR summary match, including completed history.
+        if (
+            found is not None
+            and found["status"] != "completed"
+            and first_match.get("uid") != uid
+        ):
+            raise BridgeError(409, "ambiguous_item_identifier")
+        return found
 
     async def complete(
         self, runtime: EntryRuntime, data: dict[str, str], key_id: str, secret: str
@@ -243,23 +278,12 @@ class BridgeView(HomeAssistantView):
                 )
         elif len(runtime.data["receipts"]) >= MAX_RECEIPTS:
             raise BridgeError(507, "receipt_capacity_reached")
-        payload = await self.items(runtime)
+        item = await self.find_item(runtime, uid)
         self.check_live(runtime, key_id, secret)
-        item = next((item for item in payload["items"] if item["uid"] == uid), None)
         if item is None:
             raise BridgeError(404, "item_not_found")
         if receipt is not None and item["status"] != "completed":
             raise BridgeError(409, "operation_uncertain")
-        if item["status"] != "completed":
-            # HA resolves item by UID OR summary, using the first match. Refuse
-            # ambiguity before reserving a receipt for an operation not attempted.
-            first_match = next(
-                entry
-                for entry in payload["items"]
-                if uid in (entry["uid"], entry["summary"])
-            )
-            if first_match["uid"] != uid:
-                raise BridgeError(409, "ambiguous_item_identifier")
         if receipt is None:
             updated = deepcopy(runtime.data)
             updated["receipts"][operation_id] = {"uid": uid, "state": "pending"}
@@ -273,11 +297,8 @@ class BridgeView(HomeAssistantView):
                 blocking=True,
             )
             self.check_live(runtime, key_id, secret)
-            verified = await self.items(runtime)
-            if not any(
-                entry["uid"] == uid and entry["status"] == "completed"
-                for entry in verified["items"]
-            ):
+            verified = await self.find_item(runtime, uid)
+            if verified is None or verified["status"] != "completed":
                 raise BridgeError(409, "completion_not_verified")
         self.check_live(runtime, key_id, secret)
         updated = deepcopy(runtime.data)

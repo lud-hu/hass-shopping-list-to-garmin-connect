@@ -7,8 +7,8 @@ This English record replaces the initial German design. The selected architectur
 | Phase | Deliverable | Status |
 | --- | --- | --- |
 | 1. Platform/security research | Compare HA token scopes, transport options, HTTP views and to-do APIs | Complete; references in README |
-| 2. Embedded bridge | Fixed-list config flow, admin credentials, authenticated bounded endpoints, durable receipts | Implemented; 26 contract tests and 11 real-HA tests pass |
-| 3. Watch state machine and UI | Cache, queue, operation IDs, retry/age/conflict rules, credential isolation and full-screen list | Implemented; 22 simulator tests pass using `fr965` |
+| 2. Embedded bridge | Fixed-list config flow, admin credentials, authenticated bounded endpoints, durable receipts | Implemented; 32 contract tests and 13 real-HA tests pass |
+| 3. Watch state machine and UI | Cache, queue, operation IDs, retry/age/conflict rules, credential isolation and full-screen list | Implemented; 26 simulator tests pass using `fr965` |
 | 4. Watch UI/provisioning | Button UI, details/status, settings and private sideload tooling | Implemented; targeted SDK compilation passes |
 | 5. Target device verification | Compile/simulate `fr965`, install on physical 965, measure memory and HTTPS | Targeted build/tests complete; physical tests outstanding |
 | 6. Distribution | HACS custom-repository metadata, manifest links and brand icon | Included for initial GitHub publication; license, security contact, privacy disclosures and Store/catalog release remain outstanding |
@@ -19,13 +19,13 @@ Use HA's existing HTTP server and existing remote access. No extra listener, app
 
 Bind each config entry permanently to one updatable `todo.*` entity. The Python domain uses underscores because HA requires an importable module name; the user-facing name is `garmin-shopping-list-bridge`. Multiple entries are allowed, with one active credential each. The app supports one configured entry at a time.
 
-Use fixed in-process `todo.get_items` and `todo.update_item` services rather than private shopping-list internals. Include completed items for reconciliation. Match UIDs, not display names. Detect the HA service's first-match UID-or-summary ambiguity and refuse it rather than completing a known wrong item.
+Use fixed in-process `todo.get_items` and `todo.update_item` services rather than private shopping-list internals. Integration 1.0.1 requests `status: [needs_action]` for the public snapshot and excludes completed items before counting/serializing it. The limit is 100 unchecked items and 20,000 response bytes, independent of completed history. Internal POST identity/confirmation checks still inspect full history without applying watch transport limits to unrelated completed records. Match UIDs, not display names. Detect the HA service's first-match UID-or-summary ambiguity, including completed-history aliases, and refuse it rather than completing a known wrong item.
 
 Use admin-issued high-entropy watch secrets, not broad HA OAuth/long-lived tokens. A one-time enrollment exchange is intentionally not required for this first version: explicit admin issuance plus masked settings input is simpler, and avoids another externally reachable credential-creation endpoint. Credential replacement changes Key ID and resets receipts; synchronize or explicitly discard old work first.
 
 Use a conservative failure policy for crash-interrupted writes. Persist a reservation before mutation, verify the item after mutation, persist completion before success. On replay, a completed receipt is authoritative about the old operation, not current list status. A pending receipt with an open item returns a conflict rather than risking repeating an operation whose outcome is unknown.
 
-Keep cache and queue separate. Persist local intent before displaying its checkbox and mark attempted before sending. Invalidate callbacks after configuration or foreground changes. A full GET precedes replay, and every successful POST is followed by another GET. Never retry a completion using a new operation ID.
+Keep cache and queue separate. Persist local intent before displaying its checkbox and mark attempted before sending. Invalidate callbacks after configuration or foreground changes. A complete unchecked-set GET precedes replay, and every successful POST is followed by another GET. A missing never-attempted item is resolved as completed/deleted, but an attempted item always retrieves its receipt with its original ID, even when absent from the snapshot. Never retry a completion using a new operation ID. The existing watch PRG supports this response without a binary or credential change.
 
 ## API v1
 
@@ -46,7 +46,7 @@ Prefix: `/api/garmin_shopping_list_bridge/v1`. Both routes require exactly one `
 }
 ```
 
-Completed entries use `status: completed`. No unavailable/malformed/oversized provider response is converted into an empty or partial list.
+Only `needs_action` entries are returned. Completed items remain in HA and are used internally when necessary, but are never included in the watch snapshot. No unavailable/malformed/oversized open-item response is converted into an empty or partial list.
 
 ### Complete
 
@@ -85,7 +85,7 @@ Home Assistant's server/middleware/proxy may generate its own errors outside the
 
 ## Verification Record
 
-Tested locally with Python 3.11.4 for 26 contract tests and 5 helper tests, Python 3.13.3 / Home Assistant 2025.1.0 for 11 real HA API tests, and Garmin Connect IQ SDK 9.3.1 (`connectiq-sdk-mac-9.3.1-2026-12-07-7ab200325`) for targeted `fr965` compilation and 22 simulator tests. The earlier generic/`fr970` checks were superseded by successful `fr965` verification after the user installed its official device profile. These are development results, not a claim about a physical 965 or the operator's HA installation.
+Tested locally with Python 3.11.4 for 32 contract tests, 7 helper tests and 4 packaging tests, Python 3.13.3 / Home Assistant 2025.1.0 for 13 real HA API tests, and Garmin Connect IQ SDK 9.3.1 (`connectiq-sdk-mac-9.3.1-2026-12-07-7ab200325`) for targeted `fr965` compilation and 26 simulator tests. The earlier generic/`fr970` checks were superseded by successful `fr965` verification after the user installed its official device profile. These are development results, not a claim about a physical 965 or the operator's HA installation.
 
 `garmin/bin/ShoppingList.prg` is the targeted unprovisioned binary; it contains no watch credential. The original limited 20-second simulator launch check produced no error output, but did not inspect the screen and missed layout defects. User screenshots subsequently confirmed both the original clipping and its initial fix. The requested full-screen list is now built, with a separate `ShoppingList-preview.prg` loaded for visual review using fake data. `garmin/tests/fr965-results.log` records the successful test run. Dynamic-container compiler type-inference warnings remain.
 

@@ -15,12 +15,12 @@ Implemented as an initial test version, not a production-certified release:
 
 | Check | Result |
 | --- | --- |
-| Backend contract/security tests | 26 passed |
-| Tests using real Home Assistant 2025.1 APIs, auth, entity services and disk storage | 11 passed |
+| Backend contract/security tests | 32 passed |
+| Tests using real Home Assistant 2025.1 APIs, auth, entity services and disk storage | 13 passed |
 | Garmin SDK 9.3.1 generic app and test compilation | Passed |
 | Targeted `fr965` app and test compilation, SDK 9.3.1 | Passed |
-| Garmin sync and layout tests in official `fr965` simulator | 22 passed |
-| HTTPS setup-helper tests | 5 passed |
+| Garmin sync and layout tests in official `fr965` simulator | 26 passed |
+| HTTPS setup-helper tests | 7 passed |
 | Repository packaging and credential-free defaults tests | 4 passed |
 | Physical Forerunner 965 and phone/cellular HTTPS | Not tested |
 
@@ -29,7 +29,7 @@ Implemented as an initial test version, not a production-certified release:
 ## Features
 
 - One immutable to-do entity per integration entry, with one active watch credential per entry.
-- Read open and completed items; display open items on the watch.
+- Send and display unchecked items only; completed history stays in Home Assistant.
 - Complete existing items by UID, including when names are duplicated.
 - Cache, durable pending operations, foreground refresh, backoff and manual refresh.
 - Durable server operation receipts prevent successful retries from completing a subsequently reopened item again.
@@ -101,7 +101,9 @@ The helper prompts for the HTTPS origin, Key ID, Binding ID and hidden secret. I
 
 Confirm that the selected UID, not another same-named item, changes in HA. Run once with a wrong secret to check access is denied. Use Configure > Revoke credential and check the previous secret stops working, including after an HA restart. Issue a new credential for the watch afterwards.
 
-If the helper reports a size error, reduce the list, including its **completed** items. Responses are limited to 100 total items, 256 characters per summary, 128 characters per UID and 20,000 UTF-8 bytes. Data is never silently truncated.
+Responses are limited to **100 unchecked items**, 256 characters per summary, 128 characters per UID and **20,000 UTF-8 bytes**. Completed items are excluded before item-count and response-size checks; even a large completed history does not consume the watch's budget. Long unchecked names/UIDs can still hit the byte limit before 100 items. The open list is never silently truncated.
+
+If the watch reported "List too large" on integration 1.0.0, update the HA integration to 1.0.1 or later and restart HA. On the watch, hold UP and choose **Retry stopped sync**, then confirm. The error stop is persistent, so ordinary Refresh or reopening the app does not clear it. Existing watch builds, credentials and pending operations remain compatible; a watch reinstall is not required for this change.
 
 ## Build And Install The Watch App
 
@@ -120,7 +122,7 @@ TEST_BUILD=1 sh scripts/build.sh
 "$CIQ_SDK_HOME/bin/monkeydo" bin/ShoppingList-test.prg fr965 -t
 ```
 
-The production manifest targets only `fr965` and requires API 3.2.0. The targeted app and tests compile, and all 22 tests pass on `fr965`; the captured result is `garmin/tests/fr965-results.log`. Layout tests measure real simulator fonts and check text/checkbox bounds and text overlap. Compiler dynamic-container type-inference warnings remain and should be reviewed before release.
+The production manifest targets only `fr965` and requires API 3.2.0. The targeted app and tests compile, and all 26 tests pass on `fr965`; the captured result is `garmin/tests/fr965-results.log`. Layout tests measure real simulator fonts and check text/checkbox bounds and text overlap. Compiler dynamic-container type-inference warnings remain and should be reviewed before release.
 
 For a credential-free visual preview with fake products, see [the simulator preview instructions](garmin/README.md#visual-preview). It is a separate app with no networking permission or persistent state, not the Home Assistant client.
 
@@ -160,7 +162,7 @@ The app persists the credential in app-private storage, then clears the temporar
 | BACK | Return / exit |
 | Hold UP / MENU | Refresh, details, status, old-work confirmation, retry, discard |
 
-A pending checkbox means **saved locally**, not yet acknowledged by HA. A full fresh read precedes replay, each request is serialized, and the same operation ID is retained across retries/restarts. A successful completion is followed by a fresh read. Cache/error states are distinct from a successfully loaded empty list.
+A pending checkbox means **saved locally**, not yet acknowledged by HA. A fresh read of all unchecked items precedes replay, each request is serialized, and the same operation ID is retained across retries/restarts. Attempted operations still retrieve their server receipt even if absent from that open-only snapshot. A successful completion is followed by a fresh read. Cache/error states are distinct from a successfully loaded empty list.
 
 The shopping screen uses the whole display for five single-line rows, a flat selection highlight and checkboxes, without a header, counter or status footer. Long names are ellipsized, with full text under **Item details**. A yellow tick is pending. A yellow `~` beside the selection means cached/stale data, and a red `!` means sync is stopped; hold UP and choose **Sync status** for the error, pending count and cache age. Missing setup and empty lists have separate screens.
 

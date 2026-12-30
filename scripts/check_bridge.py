@@ -124,8 +124,8 @@ def main():
         HTTPSHandler(context=ssl.create_default_context()),
     )
     items = checked_list(call(opener, base, headers, "items"), binding)
-    print(f"Authenticated read succeeded: {len(items)} total items.")
     open_items = [item for item in items if item["status"] == "needs_action"]
+    print(f"Authenticated read succeeded: {len(open_items)} unchecked items.")
     for index, item in enumerate(open_items, 1):
         # Escape control characters supplied by any unexpected/malicious provider.
         print(f"{index}. {json.dumps(item['summary'], ensure_ascii=True)}")
@@ -165,12 +165,12 @@ def main():
             "Unrecognized receipt; inspect HA before trying another completion"
         )
     fresh = checked_list(call(opener, base, headers, "items"), binding)
-    if not any(
-        item["uid"] == selected["uid"] and item["status"] == "completed"
+    if any(
+        item["uid"] == selected["uid"] and item["status"] == "needs_action"
         for item in fresh
     ):
         raise ValueError(
-            "Receipt received, but item is no longer completed; inspect concurrent HA changes"
+            "Receipt received, but item is still unchecked; inspect concurrent HA changes"
         )
     print("Completion receipt and fresh server state verified.")
 
