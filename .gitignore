@@ -1,0 +1,17 @@
+.DS_Store
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+*.der
+*.pem
+*.key
+*.prg
+*.iq
+garmin/bin/
+garmin/private/
+/opencode.json
+/opencode.jsonc

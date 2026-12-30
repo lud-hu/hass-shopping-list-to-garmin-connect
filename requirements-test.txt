@@ -1,0 +1,3 @@
+# Reference HA compatibility environment, not integration runtime dependencies.
+# Requires Python 3.13. Use an isolated virtual environment.
+homeassistant==2025.1.0

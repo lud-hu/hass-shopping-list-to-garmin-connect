@@ -1,0 +1,6 @@
+<properties>
+    <property id="baseUrl" type="string"></property>
+    <property id="keyId" type="string"></property>
+    <property id="watchKey" type="string"></property>
+    <property id="bindingId" type="string"></property>
+</properties>

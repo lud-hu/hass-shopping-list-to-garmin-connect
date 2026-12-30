@@ -1,0 +1,41 @@
+{
+  "title": "garmin-shopping-list-bridge",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bind a shopping list",
+        "description": "Choose one to-do list that supports updating items. This target is immutable. To change it, create a new integration entry with a new binding. After setup, open Configure to issue a watch credential.",
+        "data": {"entity_id": "To-do list"}
+      }
+    },
+    "error": {"invalid_entity": "Select an existing to-do entity that supports updating items."},
+    "abort": {"admin_required": "An authenticated Home Assistant administrator is required."}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Watch credential",
+        "description": "Manage the single watch credential for this list. Credentials expire after 365 days. Issuing a replacement revokes the previous credential and clears its receipts. Use HTTPS. Treat the watch as a bearer-credential device; its storage is not assumed to be encrypted.",
+        "menu_options": {"issue": "Issue or replace credential", "revoke": "Revoke credential"}
+      },
+      "confirm": {
+        "title": "Record the credential, then confirm",
+        "description": "This secret is displayed only in this confirmation form. It cannot be retrieved later. The credential becomes active only after confirmation, replacing any previous credential.\n\nKey ID: `{key_id}`\n\nSecret: `{secret}`\n\nBinding ID: `{binding_id}`\n\nExpires (UTC): {expires_at}\n\nConfigure the watch with your HTTPS Home Assistant base URL and these values. Do not put credentials in URLs or logs.",
+        "data": {"confirm": "I have recorded the credential and want to activate it"}
+      },
+      "revoke": {
+        "title": "Revoke watch access",
+        "description": "Revoke the current credential and remove its operation receipts. This persists across Home Assistant restarts.",
+        "data": {"confirm": "Revoke the credential"}
+      }
+    },
+    "abort": {
+      "admin_required": "An authenticated Home Assistant administrator is required.",
+      "entry_unavailable": "The integration entry is not loaded. Load it before managing credentials.",
+      "storage_unavailable": "Credential storage failed. Access is disabled until the integration is successfully reloaded.",
+      "credential_changed": "The credential changed during this flow. Start again.",
+      "secret_already_displayed": "The secret has already been displayed. Start again to generate a new credential.",
+      "not_confirmed": "No changes were made."
+    }
+  }
+}

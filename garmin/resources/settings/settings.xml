@@ -1,0 +1,6 @@
+<settings>
+    <setting propertyKey="@Properties.baseUrl" title="@Strings.BaseUrl"><settingConfig type="alphaNumeric" required="true"/></setting>
+    <setting propertyKey="@Properties.keyId" title="@Strings.KeyId"><settingConfig type="alphaNumeric" required="true"/></setting>
+    <setting propertyKey="@Properties.watchKey" title="@Strings.WatchKey"><settingConfig type="password"/></setting>
+    <setting propertyKey="@Properties.bindingId" title="@Strings.BindingId"><settingConfig type="alphaNumeric" required="true"/></setting>
+</settings>

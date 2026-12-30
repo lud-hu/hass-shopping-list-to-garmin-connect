@@ -1,0 +1,8 @@
+bin/
+private/
+*.prg
+*.iq
+*.debug.xml
+*.pem
+*.der
+__pycache__/
