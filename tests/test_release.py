@@ -41,7 +41,7 @@ class ReleaseTests(unittest.TestCase):
         self.base = Path(self.temporary.name).resolve()
         self.root = self.base / "repo"
         self.root.mkdir()
-        self.write("VERSION", "1.1.0\n")
+        self.write("VERSION", "1.0.0\n")
         self.write("LICENSE", "MIT License\nCopyright fixture\n")
         self.write(
             "garmin/monkey.jungle",
@@ -59,7 +59,7 @@ class ReleaseTests(unittest.TestCase):
             self.write(self.component / name, '"""Runtime fixture."""\n')
         self.write(
             self.component / "manifest.json",
-            json.dumps({"domain": release.DOMAIN, "version": "1.1.0"}),
+            json.dumps({"domain": release.DOMAIN, "version": "1.0.0"}),
         )
         for name in ("strings.json", "translations/en.json"):
             self.write(self.component / name, "{}")
@@ -144,9 +144,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(
             [p.name for p in outputs],
             [
-                "HassShoppingList-1.1.0.iq",
-                "HassShoppingList-fr965-1.1.0.prg",
-                "garmin-shopping-list-bridge-1.1.0.zip",
+                "HassShoppingList-1.0.0.iq",
+                "HassShoppingList-fr965-1.0.0.prg",
+                "garmin-shopping-list-bridge-1.0.0.zip",
                 "SHA256SUMS",
             ],
         )

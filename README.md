@@ -11,7 +11,7 @@ No standalone bridge, container, extra listener, phone companion app, or general
 
 ## Current Status
 
-Version **1.1.0** is prepared for release testing and Store submission, not yet published to the Garmin Store.
+Version **1.0.0**, the first public release, is prepared for release testing and Store submission, not yet published to the Garmin Store.
 
 | Check | Result |
 | --- | --- |
@@ -25,7 +25,7 @@ Version **1.1.0** is prepared for release testing and Store submission, not yet 
 | Release-builder safety tests | 33 passed |
 | Device/network validation | Test your installation; Store settings and migration need separate validation |
 
-**Release artifacts:** the public build produces `dist/HassShoppingList-1.1.0.iq` for Store upload, `dist/HassShoppingList-fr965-1.1.0.prg` for credential-free USB testing, a runtime-only HA ZIP and checksums. Artifacts are generated locally, not committed. Build instructions are below. The regular developer build remains `garmin/bin/ShoppingList.prg`; private USB provisioning is described below. An unprovisioned binary cannot sync until configured.
+**Release artifacts:** the public build produces `dist/HassShoppingList-1.0.0.iq` for Store upload, `dist/HassShoppingList-fr965-1.0.0.prg` for credential-free USB testing, a runtime-only HA ZIP and checksums. Artifacts are generated locally, not committed. Build instructions are below. The regular developer build remains `garmin/bin/ShoppingList.prg`; private USB provisioning is described below. An unprovisioned binary cannot sync until configured.
 
 ## Features
 
@@ -104,7 +104,7 @@ Confirm that the selected UID, not another same-named item, changes in HA. Run o
 
 Responses are limited to **100 unchecked items**, 256 characters per summary, 128 characters per UID and **20,000 UTF-8 bytes**. Completed items are excluded before item-count and response-size checks; even a large completed history does not consume the watch's budget. Long unchecked names/UIDs can still hit the byte limit before 100 items. The open list is never silently truncated.
 
-If the watch reported "List too large" on integration 1.0.0, update the HA integration to 1.0.1 or later and restart HA. On the watch, hold UP and choose **Retry stopped sync**, then confirm. The error stop is persistent, so ordinary Refresh or reopening the app does not clear it. Existing watch builds, credentials and pending operations remain compatible; a watch reinstall is not required for this change.
+If the watch reported "List too large" on an early private build because of completed history, install the public HA integration and restart HA. On the watch, hold UP and choose **Retry stopped sync**, then confirm. The error stop is persistent, so ordinary Refresh or reopening the app does not clear it. Existing watch builds, credentials and pending operations remain compatible; a watch reinstall is not required for this change.
 
 ## Build And Install The Watch App
 

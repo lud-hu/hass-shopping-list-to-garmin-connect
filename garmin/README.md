@@ -26,7 +26,7 @@ Alternatively set `MONKEYC` to the compiler executable, or put `monkeyc` on `PAT
 
 ## Public Release
 
-From the repository root, run `PRIVATE_BUILD=0 TEST_BUILD=0 python3 scripts/build_release.py` with `CIQ_SDK_HOME` and an external `DEVELOPER_KEY` configured. The macOS/Linux builder requires Python 3.11+ and Java 11+. It produces the credential-free `dist/HassShoppingList-1.1.0.iq`, `dist/HassShoppingList-fr965-1.1.0.prg`, a runtime-only HA ZIP and checksums. The IQ is the Garmin Store upload file; a USB PRG is not. Verify checksums with `shasum -a 256 -c SHA256SUMS` from `dist/`. Nothing is published automatically.
+From the repository root, run `PRIVATE_BUILD=0 TEST_BUILD=0 python3 scripts/build_release.py` with `CIQ_SDK_HOME` and an external `DEVELOPER_KEY` configured. The macOS/Linux builder requires Python 3.11+ and Java 11+. It produces the credential-free `dist/HassShoppingList-1.0.0.iq`, `dist/HassShoppingList-fr965-1.0.0.prg`, a runtime-only HA ZIP and checksums. The IQ is the Garmin Store upload file; a USB PRG is not. Verify checksums with `shasum -a 256 -c SHA256SUMS` from `dist/`. Nothing is published automatically.
 
 Keep the production app ID and private signing key stable for updates. Back up the key securely outside the repository. Review the [privacy policy](../PRIVACY.md), [security model](../SECURITY.md) and [Garmin publishing documentation](https://developer.garmin.com/connect-iq/articles/core-topics/Publishing_to_the_Store.html) before distribution. Complete pending sync work before switching installation methods; do not assume sideload-to-Store migration preserves app data.
 
@@ -98,7 +98,7 @@ GET  /api/garmin_shopping_list_bridge/v1/items
 POST /api/garmin_shopping_list_bridge/v1/complete
 ```
 
-POST parameters are exactly `{binding_id, uid, operation_id}`. `Communications.makeWebRequest` receives a Dictionary, JSON content-type constant, and JSON response type. There is no API 6.0.3 `:body` dependency. Integration 1.0.1+ sends unchecked items only; the existing watch parser also accepts older responses containing completed items. Reads validate API version, binding, title, UID uniqueness, statuses, item count (100 unchecked items) and compact payload budget (20 KB). Responses are accepted whole or rejected, never truncated into a partial shopping list. The API 3.2 JSON callback does not expose the original raw body length: the server must enforce its 20,000-byte wire limit, including whitespace and unnecessary escapes. A conservative compact-size estimate may reject a response very close to the limit. Transport out-of-memory/oversize errors produce a visible permanent stop.
+POST parameters are exactly `{binding_id, uid, operation_id}`. `Communications.makeWebRequest` receives a Dictionary, JSON content-type constant, and JSON response type. There is no API 6.0.3 `:body` dependency. The public integration sends unchecked items only; the watch parser also accepts responses from early private builds containing completed items. Reads validate API version, binding, title, UID uniqueness, statuses, item count (100 unchecked items) and compact payload budget (20 KB). Responses are accepted whole or rejected, never truncated into a partial shopping list. The API 3.2 JSON callback does not expose the original raw body length: the server must enforce its 20,000-byte wire limit, including whitespace and unnecessary escapes. A conservative compact-size estimate may reject a response very close to the limit. Transport out-of-memory/oversize errors produce a visible permanent stop.
 
 ## Persistence And Sync
 
@@ -127,9 +127,9 @@ Normal foreground refresh is every 20 seconds. Transient errors use 5, 15, 30 an
 
 Reference toolchain: official Connect IQ SDK **9.3.1**, OpenJDK 23.0.2 and the Forerunner 965 device profile. Select your installed SDK explicitly through `CIQ_SDK_HOME` and use your own private PKCS#8 DER signing key.
 
-The reference **fr965** simulator run passes **27 tests, 0 failed, 0 errors**, including open-only snapshot/replay compatibility and rendering/menu regression tests. The 1.1.0 release-mode PRG and signed IQ compile and pass archive/default-settings inspection. Dynamic-container type-inference warnings remain. Simulator tests and artifact inspection do not certify every phone/network/firmware combination or the Store settings workflow. Generated compiler and simulator logs are local artifacts, not source files.
+The reference **fr965** simulator run passes **27 tests, 0 failed, 0 errors**, including open-only snapshot/replay compatibility and rendering/menu regression tests. The reference release-mode PRG and signed IQ compile and pass archive/default-settings inspection. Dynamic-container type-inference warnings remain. Simulator tests and artifact inspection do not certify every phone/network/firmware combination or the Store settings workflow. Generated compiler and simulator logs are local artifacts, not source files.
 
-Updating HA from integration 1.0.0 to 1.0.1 does not require replacing the watch PRG or credentials. After updating and restarting HA, clear a previous size-error halt with **Retry stopped sync** in the watch menu, not ordinary Refresh. Pending operations and receipt IDs must be retained.
+Updating HA from an early private integration build to the public release does not require replacing the watch PRG or credentials. After updating and restarting HA, clear a previous size-error halt caused by completed history with **Retry stopped sync** in the watch menu, not ordinary Refresh. Pending operations and receipt IDs must be retained.
 
 Reproduce the targeted verification from `garmin/`, with `CIQ_SDK_HOME` pointing specifically to SDK 9.3.1 and `DEVELOPER_KEY` pointing to a private PKCS#8 DER signing key:
 
