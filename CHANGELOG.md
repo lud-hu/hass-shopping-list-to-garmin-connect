@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 - Marketplace catalog preparation
+
+- Add Marketplace and Hassfest validation for the Home Assistant integration.
+- Shorten the README, add the store artwork, and disclose AI-assisted development.
+- No changes to the watch app or its protocol. The Garmin Store build does not need replacing.
+
 ## 1.0.0 - First public release
 
 - Rename the Connect IQ app to **Hass Shopping List**, preserving its app ID and signing identity.
