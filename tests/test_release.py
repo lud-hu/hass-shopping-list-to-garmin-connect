@@ -114,7 +114,8 @@ class ReleaseTests(unittest.TestCase):
                 ),
                 **(extra or {}),
             }.items():
-                archive.writestr(name, data)
+                if data is not None:
+                    archive.writestr(name, data)
 
     def compile(self, command, **kwargs):
         self.calls.append((command, kwargs))
@@ -413,6 +414,33 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(entry=list(extra)):
                 self.iq(path, extra=extra)
                 with self.assertRaises(ValueError):
+                    release.check_iq(path, str(self.compiler), None)
+
+    def test_iq_requires_settings_reference_and_file(self):
+        path = self.base / "fixture.iq"
+        self.iq(path)
+        with zipfile.ZipFile(path) as archive:
+            tree = ET.fromstring(archive.read("manifest.xml"))
+        product = tree.find("iq:application/iq:products/iq:product", release.NS)
+        missing = {product.attrib.pop("settings"): None}
+        for manifest in (None, ET.tostring(tree)):
+            with self.subTest(manifest=manifest):
+                self.iq(path, extra=missing, manifest=manifest)
+                with self.assertRaisesRegex(ValueError, "settings are missing"):
+                    release.check_iq(path, str(self.compiler), None)
+
+    def test_iq_requires_complete_empty_provisioning_fields(self):
+        path = self.base / "fixture.iq"
+        fields = [{"key": key, "defaultValue": ""} for key in release.PROPERTIES]
+        for invalid in (
+            fields[1:],
+            fields + fields[:1],
+            [{"key": fields[0]["key"]}] + fields[1:],
+        ):
+            with self.subTest(fields=invalid):
+                data = json.dumps({"settings": invalid})
+                self.iq(path, extra={"006-B4257-00/settings.json": data})
+                with self.assertRaisesRegex(ValueError, "provisioning"):
                     release.check_iq(path, str(self.compiler), None)
 
     def test_iq_rejects_nonempty_defaults_in_referenced_settings(self):

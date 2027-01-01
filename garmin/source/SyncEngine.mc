@@ -220,7 +220,8 @@ class SyncEngine {
             timer = new Timer.Timer();
             timer.start(method(:tick), 1000, true);
         }
-        due = 0;
+        // Returning from a menu may refresh the list, but must respect backoff.
+        if (failures == 0) { due = 0; }
         fresh = false;
         tick();
     }
@@ -294,7 +295,7 @@ class SyncEngine {
         for (var i = 0; i < queue["ops"].size(); i++) {
             var op = queue["ops"][i];
             ops.add({"uid" => op["uid"], "operation_id" => op["operation_id"], "createdAt" => op["createdAt"],
-                "attempted" => op["attempted"], "approvedAt" => now()});
+                "attempted" => op["attempted"], "approvedAt" => old(op) ? now() : op["approvedAt"]});
         }
         var next = queueCopy(ops, queue["halt"]);
         if (!save("queue.v1", next)) { return; }

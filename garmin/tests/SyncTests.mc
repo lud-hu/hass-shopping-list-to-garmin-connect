@@ -181,6 +181,25 @@ function oldWorkNeedsApproval(logger) {
 }
 
 (:test)
+function mixedAgeApproval(logger) {
+    var engine = new TestSyncEngine();
+    var expired = engine.intent(true);
+    expired["createdAt"] -= 86400;
+    var recent = engine.intent(false);
+    recent["uid"] = "eggs";
+    recent["operation_id"] = "install-2";
+    recent["createdAt"] -= 86399;
+    engine.queue["ops"] = [expired, recent];
+    engine.confirmOld();
+    var saved = engine.values["queue.v1"]["ops"];
+    Test.assertEqual(saved[0]["approvedAt"], engine.clock);
+    Test.assertEqual(saved[1]["approvedAt"], 0);
+    engine.clock += 1;
+    Test.assert(engine.hasOld());
+    return true;
+}
+
+(:test)
 function authStopAndGenerationGuard(logger) {
     var engine = new TestSyncEngine();
     engine.queue["ops"].add(engine.intent(true));
@@ -192,6 +211,23 @@ function authStopAndGenerationGuard(logger) {
     engine.tick();
     Test.assertEqual(engine.requests.size(), 0);
     Test.assertEqual(engine.pendingCount(), 1);
+    return true;
+}
+
+(:test)
+function resumeRespectsBackoff(logger) {
+    var engine = new TestSyncEngine();
+    engine.receive(engine.generation, null, 503, null);
+    engine.stop();
+    engine.clock += 4;
+    engine.start();
+    var early = engine.requests.size();
+    engine.clock += 1;
+    engine.tick();
+    engine.stop();
+    Test.assertEqual(early, 0);
+    Test.assertEqual(engine.requests.size(), 1);
+    Test.assert(engine.requests[0] == null);
     return true;
 }
 

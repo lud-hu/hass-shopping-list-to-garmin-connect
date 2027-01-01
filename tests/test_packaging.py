@@ -2,7 +2,10 @@
 
 import json
 from pathlib import Path
+import shutil
 import struct
+import subprocess
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -14,6 +17,35 @@ REPOSITORY = "https://github.com/lud-hu/hass-shopping-list-to-garmin-connect"
 
 
 class PackagingTests(unittest.TestCase):
+    def test_private_build_does_not_replace_public_binary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            (project / "scripts").mkdir()
+            script = project / "scripts/build.sh"
+            shutil.copy(ROOT / "garmin/scripts/build.sh", script)
+            (project / "private").mkdir()
+            (project / "private/provisioned.jungle").touch()
+            compiler = project / "monkeyc"
+            compiler.write_text(
+                '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\n'
+                'printf "%s" "$PRIVATE_BUILD" > "$2"\n'
+            )
+            compiler.chmod(0o700)
+            for mode in ("0", "1"):
+                subprocess.run(
+                    ["sh", script],
+                    env={
+                        "MONKEYC": str(compiler),
+                        "DEVELOPER_KEY": str(compiler),
+                        "PRIVATE_BUILD": mode,
+                    },
+                    check=True,
+                )
+            self.assertEqual((project / "bin/ShoppingList.prg").read_text(), "0")
+            private = project / "private/bin/ShoppingList-private.prg"
+            self.assertEqual(private.read_text(), "1")
+            self.assertEqual(private.stat().st_mode & 0o077, 0)
+
     def test_single_integration_layout(self):
         integrations = [
             path.name

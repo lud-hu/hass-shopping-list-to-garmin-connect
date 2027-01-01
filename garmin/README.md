@@ -71,7 +71,7 @@ PRIVATE_BUILD=1 sh scripts/build.sh
 
 The helper prompts for the secret without echoing it and writes restrictive, gitignored files under `private/`. It does not modify the ordinary resources. The generated PRG **contains the provisioning secret**, even though the runtime clears its property after saving. Keep the source and build private, revoke the temporary test credential after testing, and remove private artifacts when finished. Do not publish a provisioned build. The helper does not copy files to a mounted watch or guess a device path.
 
-For USB installation use Garmin's documented sideload workflow: place the private `.prg` in the intended device's `GARMIN/APPS` directory and safely eject. Confirm the device and path yourself to avoid copying secrets to the wrong volume. Keep the same app ID and signing key for updates; uninstalling can erase pending work and the installation operation sequence.
+For USB installation use Garmin's documented sideload workflow: place `private/bin/ShoppingList-private.prg` in the intended device's `GARMIN/APPS` directory and safely eject. Confirm the device and path yourself to avoid copying secrets to the wrong volume. Keep the same app ID and signing key for updates; uninstalling can erase pending work and the installation operation sequence.
 
 ## Controls
 

@@ -151,7 +151,9 @@ python3 scripts/provision.py
 PRIVATE_BUILD=1 sh scripts/build.sh
 ```
 
-The helper prompts for all four settings and writes gitignored resources under `garmin/private/` with restrictive permissions. The resulting `garmin/bin/ShoppingList.prg` **contains the secret**. Keep this PRG and private resources out of releases, cloud-shared folders and bug reports. Revoke that credential and remove private artifacts after testing.
+The helper prompts for all four settings and writes gitignored resources under `garmin/private/` with restrictive permissions. The resulting `garmin/private/bin/ShoppingList-private.prg` **contains the secret**. Keep this PRG and private resources out of releases, cloud-shared folders and bug reports. Revoke that credential and remove private artifacts after testing.
+
+Older private builds wrote to `garmin/bin/ShoppingList.prg`. Treat existing files there as private until you successfully rebuild without `PRIVATE_BUILD=1`.
 
 Connect the intended watch by USB, place the device-targeted PRG into its `GARMIN/APPS` directory, safely eject, and open **Hass Shopping List**. Verify the destination watch before transferring the credential-bearing build. Use the same app ID and signing key for updates; uninstalling can erase unsynchronized work.
 

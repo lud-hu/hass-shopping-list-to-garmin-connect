@@ -138,6 +138,24 @@ def check_settings(value):
             check_settings(item)
 
 
+def check_product_settings(data):
+    check_settings(data)
+    fields = data.get("settings") if isinstance(data, dict) else None
+    if not isinstance(fields, list):
+        raise ValueError("Invalid IQ product settings")
+    seen = set()
+    for field in fields:
+        if not isinstance(field, dict) or not isinstance(field.get("key"), str):
+            raise ValueError("Invalid IQ settings field")
+        key = field["key"]
+        if key in PROPERTIES:
+            if key in seen or field.get("defaultValue") != "":
+                raise ValueError("Invalid IQ provisioning field")
+            seen.add(key)
+    if seen != PROPERTIES:
+        raise ValueError("Incomplete IQ provisioning settings")
+
+
 def check_prg(data):
     # The same two big-endian sentinels accepted by Garmin's IqPackager.
     if not 128 <= len(data) <= LIMIT or data[:4] not in (
@@ -221,7 +239,10 @@ def check_iq(path, compiler, sdk_home):
         allowed.update(
             str(PurePosixPath(name).parent / "debug.xml") for name in programs
         )
-        allowed.update(p.get("settings") for p in products if p.get("settings"))
+        settings = {p.get("settings") for p in products}
+        if None in settings or not settings.issubset(names):
+            raise ValueError("IQ product settings are missing")
+        allowed.update(settings)
         if not set(names).issubset(allowed):
             raise ValueError("Unexpected IQ container member")
         if not archive.read("dev_key.pub") or not any(
@@ -236,13 +257,12 @@ def check_iq(path, compiler, sdk_home):
                 check_prg(data)
             elif name.endswith(".prg"):
                 raise ValueError("Unreferenced IQ program")
-            if name.endswith(".json"):
+            if name in settings:
+                check_product_settings(json.loads(data))
+            elif name.endswith(".json"):
                 check_settings(json.loads(data))
             if name.endswith("properties.xml"):
                 check_defaults(data)
-        for product in products:
-            if product.get("settings") and product.get("settings") not in names:
-                raise ValueError("IQ product settings are missing")
 
 
 def build_release(root=ROOT, environ=None):
