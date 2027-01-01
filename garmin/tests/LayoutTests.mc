@@ -1,4 +1,5 @@
 import Toybox.Graphics;
+import Toybox.System;
 import Toybox.Test;
 import Toybox.WatchUi;
 
@@ -12,20 +13,25 @@ class LayoutDc {
     var boxLefts = [];
     var ticks = 0;
     var log;
+    var width;
+    var height;
     function initialize(logger) {
         log = logger;
+        var screen = System.getDeviceSettings();
+        width = screen.screenWidth;
+        height = screen.screenHeight;
         bitmap = Graphics.createBufferedBitmap({:width => 1, :height => 1,
             :palette => [Graphics.COLOR_BLACK, Graphics.COLOR_WHITE]});
         metrics = bitmap.get().getDc();
     }
-    function getWidth() { return 454; }
-    function getHeight() { return 454; }
+    function getWidth() { return width; }
+    function getHeight() { return height; }
     function getTextWidthInPixels(value, font) { return metrics.getTextWidthInPixels(value, font); }
     function setColor(foreground, background) {}
     function clear() { text = []; cards = 0; boxes = 0; boxLefts = []; ticks = 0; }
     function point(x, y) {
-        var dx = (x - 227) / 219.0;
-        var dy = (y - 227) / 219.0;
+        var dx = (x - width / 2.0) / (width / 2.0 - 8);
+        var dy = (y - height / 2.0) / (height / 2.0 - 8);
         Test.assert(dx * dx + dy * dy <= 1);
     }
     function box(x, y, width, height) {
@@ -40,7 +46,7 @@ class LayoutDc {
     }
     function fillRectangle(x, y, width, height) {
         cards += 1;
-        Test.assert(x >= 0 && y >= 0 && x+width <= 454 && y+height <= 454);
+        Test.assert(x >= 0 && y >= 0 && x+width <= getWidth() && y+height <= getHeight());
     }
     function drawRectangle(x, y, width, height) { boxes += 1; boxLefts.add(x); box(x, y, width, height); }
     function drawLine(x1, y1, x2, y2) { ticks += 1; point(x1, y1); point(x2, y2); }
@@ -108,8 +114,8 @@ function listAndErrorLayoutFitsRoundScreen(logger) {
     var dc = new LayoutDc(logger);
     new ShoppingView(engine).render(dc);
     Test.assertEqual(dc.cards, 1);
-    Test.assertEqual(dc.boxes, 5);
-    Test.assertEqual(dc.text.size(), 6);
+    Test.assert(dc.boxes >= 4);
+    Test.assertEqual(dc.text.size(), dc.boxes + 1);
     dc.assertAlignedRows();
     Test.assert(dc.contains("!"));
     Test.assertEqual(engine.selectedUid, "item-99");
@@ -199,8 +205,8 @@ function fullScreenListStartTicksSelectedItem(logger) {
     var dc = new LayoutDc(logger);
     var view = new ShoppingView(engine);
     view.render(dc);
-    Test.assertEqual(dc.boxes, 5);
-    Test.assertEqual(dc.text.size(), 5);
+    Test.assert(dc.boxes >= 4);
+    Test.assertEqual(dc.text.size(), dc.boxes);
     dc.assertAlignedRows();
     Test.assert(dc.contains("Eggs"));
     Test.assert(!dc.contains("Shopping List"));

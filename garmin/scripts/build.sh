@@ -13,6 +13,7 @@ if [ -z "${DEVELOPER_KEY:-}" ] || [ ! -f "$DEVELOPER_KEY" ]; then
     exit 1
 fi
 jungle=monkey.jungle
+device=${CIQ_DEVICE:-fr965}
 output=bin/ShoppingList.prg
 if [ "${PRIVATE_BUILD:-0}" = 1 ]; then
     umask 077
@@ -30,6 +31,6 @@ if [ "${TEST_BUILD:-0}" = 1 ]; then
         exit 1
     fi
     jungle=tests.jungle
-    exec "$compiler" -f "$jungle" -d fr965 -y "$DEVELOPER_KEY" -o bin/ShoppingList-test.prg -t -w
+    exec "$compiler" -f "$jungle" -d "$device" -y "$DEVELOPER_KEY" -o bin/ShoppingList-test.prg -t -w
 fi
-exec "$compiler" -f "$jungle" -d fr965 -y "$DEVELOPER_KEY" -o "$output" -w
+exec "$compiler" -f "$jungle" -d "$device" -y "$DEVELOPER_KEY" -o "$output" -w

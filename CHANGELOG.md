@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - Expanded Garmin watch support
+
+- Expand from the Forerunner 965 to 21 Garmin device profiles with round 390-466 px displays and compatible button controls.
+- Test layout on the target display dimensions and verify every expected hardware variant in the signed Store package.
+- No changes to the Home Assistant bridge protocol, watch settings, or app identity.
+
 ## 1.0.1 - Marketplace catalog preparation
 
 - Add Marketplace and Hassfest validation for the Home Assistant integration.

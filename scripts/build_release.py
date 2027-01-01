@@ -26,6 +26,30 @@ ROOT = Path(__file__).resolve().parents[1]
 DOMAIN = "garmin_shopping_list_bridge"
 APP_ID = "91f377b3216c4a43b4bc635dd1058d72"
 NS = {"iq": "http://www.garmin.com/xml/connectiq"}
+# SDK 9.3.1 exports hardware part numbers instead of source device IDs.
+PRODUCTS = {
+    "d2mach2pro": ("006-B5056-00",),
+    "fenix843mm": ("006-B4534-00",),
+    "fenix847mm": ("006-B4536-00", "006-B4775-00"),
+    "fenix8pro47mm": ("006-B4631-00",),
+    "fenix943mm": ("006-B5133-00",),
+    "fenix947mm": ("006-B5134-00",),
+    "fenix9pro43mm": ("006-B4952-00",),
+    "fenix9pro47mm": ("006-B4953-00",),
+    "fenix9pro51mm": ("006-B4954-00",),
+    "fenixe": ("006-B4666-00",),
+    "fr170": ("006-B4815-00",),
+    "fr170m": ("006-B4814-00",),
+    "fr57042mm": ("006-B4574-00",),
+    "fr57047mm": ("006-B4570-00",),
+    "fr70": ("006-B4916-00", "006-B5214-00"),
+    "fr965": ("006-B4315-00",),
+    "fr970": ("006-B4565-00",),
+    "instinct3amoled45mm": ("006-B4586-00",),
+    "instinct3amoled50mm": ("006-B4587-00",),
+    "instinctcrossoveramoled": ("006-B4678-00",),
+    "marq3": ("006-B5000-00",),
+}
 PROPERTIES = {"baseUrl", "keyId", "watchKey", "bindingId"}
 RUNTIME = ("__init__.py", "api.py", "config_flow.py", "const.py", "runtime.py")
 LIMIT = 64 * 1024 * 1024
@@ -93,14 +117,19 @@ def check_manifest(data, packaged=False):
     if [p.get("id") for p in permissions] != ["Communications"]:
         raise ValueError("Public release requires only Communications permission")
     products = app.findall("iq:products/iq:product", NS)
-    if not products or (not packaged and [p.get("id") for p in products] != ["fr965"]):
-        raise ValueError("Public release requires fr965 only")
     if packaged:
-        for product in products:
-            if product.get("id") not in (None, "fr965"):
-                raise ValueError("Unexpected IQ product")
-    elif app.get("name") != "@Strings.AppName":
-        raise ValueError("Manifest must use Strings.AppName")
+        parts = [p.get("partNumber") for p in products]
+        expected = {part for variants in PRODUCTS.values() for part in variants}
+        if len(parts) != len(expected) or set(parts) != expected or any(
+            p.get("id") is not None for p in products
+        ):
+            raise ValueError("IQ must contain each supported hardware part exactly once")
+    else:
+        ids = [p.get("id") for p in products]
+        if len(ids) != len(PRODUCTS) or set(ids) != set(PRODUCTS):
+            raise ValueError("Public manifest must list each supported Garmin device exactly once")
+        if app.get("name") != "@Strings.AppName":
+            raise ValueError("Manifest must use Strings.AppName")
     return products
 
 

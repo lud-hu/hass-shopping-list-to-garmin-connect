@@ -19,9 +19,10 @@ SPEC = importlib.util.spec_from_file_location(
 release = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(release)
 PRG = b"\xd0\x00\xd0\x00" + bytes(range(256)) * 4
+PRODUCT_TAGS = "".join(f'<iq:product id="{device}"/>' for device in release.PRODUCTS)
 MANIFEST = f"""<iq:manifest xmlns:iq="{release.NS['iq']}" version="3">
 <iq:application id="{release.APP_ID}" type="watch-app" name="@Strings.AppName" minApiLevel="3.2.0">
-<iq:products><iq:product id="fr965"/></iq:products>
+<iq:products>{PRODUCT_TAGS}</iq:products>
 <iq:permissions><iq:uses-permission id="Communications"/></iq:permissions>
 </iq:application></iq:manifest>"""
 DEFAULTS = (
@@ -83,34 +84,30 @@ class ReleaseTests(unittest.TestCase):
         return path
 
     def iq(self, path, extra=None, manifest=None):
-        if manifest is None:
-            tree = ET.fromstring(MANIFEST)
-            tree.find("iq:application", release.NS).attrib.pop("minApiLevel")
-            product = tree.find("iq:application/iq:products/iq:product", release.NS)
-            product.set("filename", "006-B4257-00/HassShoppingList.prg")
-            product.set("settings", "006-B4257-00/settings.json")
-            manifest = ET.tostring(tree)
+        tree = ET.fromstring(MANIFEST)
+        tree.find("iq:application", release.NS).attrib.pop("minApiLevel")
+        products = tree.find("iq:application/iq:products", release.NS)
+        members = {}
+        for product in list(products):
+            device = product.get("id")
+            products.remove(product)
+            for part in release.PRODUCTS[device]:
+                folder = "006-B4257-00" if device == "fr965" else part
+                program = f"{folder}/HassShoppingList.prg"
+                settings = f"{folder}/settings.json"
+                ET.SubElement(products, f"{{{release.NS['iq']}}}product", {
+                    "partNumber": part, "filename": program, "settings": settings,
+                })
+                members[program] = PRG
+                members[settings] = json.dumps({"settings": [
+                    {"key": key, "defaultValue": ""} for key in sorted(release.PROPERTIES)
+                ]})
         with zipfile.ZipFile(path, "w") as archive:
             for name, data in {
-                "manifest.xml": manifest,
+                "manifest.xml": manifest if manifest is not None else ET.tostring(tree),
                 "manifest.sig2": b"signature fixture",
                 "dev_key.pub": b"public metadata fixture",
-                "006-B4257-00/HassShoppingList.prg": PRG,
-                "006-B4257-00/settings.json": json.dumps(
-                    {
-                        "settings": [
-                            {
-                                "key": p,
-                                "valueType": "string",
-                                "defaultValue": "",
-                                "configType": "alphaNumeric",
-                            }
-                            for p in sorted(release.PROPERTIES)
-                        ],
-                        "supportsLiveValidation": False,
-                        "languages": {"eng": {"AppName": "Hass Shopping List"}},
-                    }
-                ),
+                **members,
                 **(extra or {}),
             }.items():
                 if data is not None:
@@ -383,7 +380,12 @@ class ReleaseTests(unittest.TestCase):
             path.write_bytes(data)
             with self.assertRaises(ValueError):
                 release.check_iq(path, str(self.compiler), None)
-        self.iq(path, manifest=MANIFEST)
+        self.iq(path)
+        with zipfile.ZipFile(path) as archive:
+            tree = ET.fromstring(archive.read("manifest.xml"))
+        product = tree.find("iq:application/iq:products/iq:product", release.NS)
+        product.attrib.pop("filename")
+        self.iq(path, manifest=ET.tostring(tree))
         with self.assertRaisesRegex(ValueError, "programs"):
             release.check_iq(path, str(self.compiler), None)
 
@@ -425,6 +427,22 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(manifest=manifest):
                 self.iq(path, extra=missing, manifest=manifest)
                 with self.assertRaisesRegex(ValueError, "settings are missing"):
+                    release.check_iq(path, str(self.compiler), None)
+
+    def test_iq_requires_exact_hardware_set(self):
+        path = self.base / "fixture.iq"
+        for replacement in (None, "006-B4315-00", "006-B0000-00"):
+            with self.subTest(replacement=replacement):
+                self.iq(path)
+                with zipfile.ZipFile(path) as archive:
+                    tree = ET.fromstring(archive.read("manifest.xml"))
+                products = tree.find("iq:application/iq:products", release.NS)
+                if replacement is None:
+                    products.remove(products[0])
+                else:
+                    products[0].set("partNumber", replacement)
+                self.iq(path, manifest=ET.tostring(tree))
+                with self.assertRaisesRegex(ValueError, "each supported hardware part"):
                     release.check_iq(path, str(self.compiler), None)
 
     def test_iq_requires_complete_empty_provisioning_fields(self):
