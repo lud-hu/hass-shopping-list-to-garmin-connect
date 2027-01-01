@@ -16,7 +16,7 @@ from homeassistant.components.todo import TodoListEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, MAX_RECEIPTS
+from .const import DOMAIN, MAX_OPERATION_ID, MAX_RECEIPTS, MAX_UID
 
 
 class BridgeError(Exception):
@@ -176,10 +176,10 @@ def validate_storage(data: Any, entity_id: str, binding_id: str) -> bool:
     if not isinstance(receipts, dict) or len(receipts) > MAX_RECEIPTS:
         return False
     return all(
-        valid_text(operation_id, 128)
+        valid_text(operation_id, MAX_OPERATION_ID)
         and isinstance(receipt, dict)
         and set(receipt) == {"uid", "state"}
-        and valid_text(receipt["uid"], 128)
+        and valid_text(receipt["uid"], MAX_UID)
         and receipt["state"] in ("pending", "completed")
         for operation_id, receipt in receipts.items()
     )

@@ -154,6 +154,10 @@ class GarminShoppingListOptionsFlow(config_entries.OptionsFlow):
         if set(user_input) != {"confirm"} or user_input["confirm"] is not True:
             self._pending = None
             return self.async_abort(reason="not_confirmed")
+        return await self._commit_credential(runtime, revoke=False)
+
+    async def _commit_credential(self, runtime: EntryRuntime, *, revoke: bool):
+        """Recheck permissions and the credential revision after taking the lock."""
         async with runtime.lock:
             if not await is_admin(self.hass, self.context):
                 return self.async_abort(reason="admin_required")
@@ -162,15 +166,16 @@ class GarminShoppingListOptionsFlow(config_entries.OptionsFlow):
             if runtime.credential_revision != self._expected_revision:
                 return self.async_abort(reason="credential_changed")
             updated = deepcopy(runtime.data)
-            updated["credential"] = self._pending
+            updated["credential"] = None if revoke else self._pending
             updated["receipts"] = {}
             try:
                 await runtime.save(updated)
             except BridgeError:
                 return self.async_abort(reason="storage_unavailable")
-            self._pending = None
+            if not revoke:
+                self._pending = None
+                runtime.limiter.requests.clear()
             runtime.credential_revision += 1
-            runtime.limiter.requests.clear()
         return self.async_create_entry(title="", data={})
 
     async def async_step_revoke(self, user_input: dict[str, Any] | None = None):
@@ -184,22 +189,7 @@ class GarminShoppingListOptionsFlow(config_entries.OptionsFlow):
                 return self.async_abort(reason="not_confirmed")
             if runtime is not self._runtime:
                 return self.async_abort(reason="entry_unavailable")
-            async with runtime.lock:
-                if not await is_admin(self.hass, self.context):
-                    return self.async_abort(reason="admin_required")
-                if self.runtime() is not runtime:
-                    return self.async_abort(reason="entry_unavailable")
-                if runtime.credential_revision != self._expected_revision:
-                    return self.async_abort(reason="credential_changed")
-                updated = deepcopy(runtime.data)
-                updated["credential"] = None
-                updated["receipts"] = {}
-                try:
-                    await runtime.save(updated)
-                except BridgeError:
-                    return self.async_abort(reason="storage_unavailable")
-                runtime.credential_revision += 1
-            return self.async_create_entry(title="", data={})
+            return await self._commit_credential(runtime, revoke=True)
         self._runtime = runtime
         self._expected_revision = runtime.credential_revision
         return self.async_show_form(

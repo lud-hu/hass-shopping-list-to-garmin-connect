@@ -12,10 +12,19 @@ def main():
     root = Path(__file__).resolve().parents[1]
     url = input("HTTPS origin: ").strip().rstrip("/")
     parsed = urlsplit(url)
-    if (parsed.scheme != "https" or not parsed.hostname or parsed.path
-            or parsed.query or parsed.fragment or parsed.username or parsed.password
-            or "?" in url or "#" in url or "\\" in url
-            or any(ord(char) <= 32 or ord(char) >= 127 for char in url)):
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+        or parsed.username
+        or parsed.password
+        or "?" in url
+        or "#" in url
+        or "\\" in url
+        or any(ord(char) <= 32 or ord(char) >= 127 for char in url)
+    ):
         raise SystemExit("Expected an HTTPS origin without path, credentials or query")
     try:
         if parsed.port is not None and not 1 <= parsed.port <= 65535:
@@ -36,11 +45,16 @@ def main():
     settings = private / "resources" / "settings"
     settings.mkdir(parents=True, exist_ok=True)
     properties = ET.Element("properties")
-    for name, value in (("baseUrl", url), ("keyId", key_id),
-                        ("bindingId", binding), ("watchKey", secret)):
+    for name, value in (
+        ("baseUrl", url),
+        ("keyId", key_id),
+        ("bindingId", binding),
+        ("watchKey", secret),
+    ):
         ET.SubElement(properties, "property", id=name, type="string").text = value
-    ET.ElementTree(properties).write(settings / "properties.xml", encoding="utf-8",
-                                     xml_declaration=True)
+    ET.ElementTree(properties).write(
+        settings / "properties.xml", encoding="utf-8", xml_declaration=True
+    )
     (private / "provisioned.jungle").write_text(
         "project.manifest = ../manifest.xml\n"
         "base.sourcePath = ../source\n"
@@ -48,7 +62,9 @@ def main():
         encoding="ascii",
     )
     print("Private provisioning created under garmin/private (gitignored).")
-    print("Build with PRIVATE_BUILD=1. The source and resulting PRG contain the secret.")
+    print(
+        "Build with PRIVATE_BUILD=1. The source and resulting PRG contain the secret."
+    )
 
 
 if __name__ == "__main__":

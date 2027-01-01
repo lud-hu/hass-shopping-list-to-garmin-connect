@@ -473,6 +473,27 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.runtime.authenticate(placeholders["key_id"], secret))
         self.assertFalse(self.runtime.authenticate("key-id", "watch-secret"))
 
+    async def test_credential_changes_clear_receipts_but_only_issue_resets_quota(self):
+        for action in ("issue", "revoke"):
+            with self.subTest(action=action):
+                self.runtime.data["receipts"]["op-1"] = {
+                    "uid": "uid-1",
+                    "state": "completed",
+                }
+                self.assertTrue(self.runtime.limiter.allow())
+                flow = await self.options()
+                if action == "issue":
+                    await flow.async_step_issue()
+                    result = await flow.async_step_confirm({"confirm": True})
+                else:
+                    await flow.async_step_revoke()
+                    result = await flow.async_step_revoke({"confirm": True})
+                self.assertEqual(result["type"], "create_entry")
+                self.assertEqual(self.store.data["receipts"], {})
+                self.assertEqual(
+                    len(self.runtime.limiter.requests), 0 if action == "issue" else 1
+                )
+
     async def test_non_admin_cannot_issue_or_revoke(self):
         flow = await self.options(admin=False)
         for method in (

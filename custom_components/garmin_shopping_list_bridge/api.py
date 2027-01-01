@@ -26,9 +26,14 @@ from .const import (
 from .runtime import BridgeError, EntryRuntime, supports_update, valid_text
 
 
+def _encode_payload(data: dict[str, Any]) -> bytes:
+    """Measure payloads using the same compact UTF-8 encoding sent to the watch."""
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
 def response(data: dict[str, Any], status: int = 200) -> web.Response:
     """Apply the same byte ceiling and cache policy to every API response."""
-    body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    body = _encode_payload(data)
     if len(body) > MAX_RESPONSE_BYTES:
         body = b'{"error":"response_too_large"}'
         status = 413
@@ -37,6 +42,19 @@ def response(data: dict[str, Any], status: int = 200) -> web.Response:
         headers["Retry-After"] = "60"
     return web.Response(
         body=body, status=status, content_type="application/json", headers=headers
+    )
+
+
+def _completion_response(
+    operation_id: str, uid: str, *, replayed: bool
+) -> web.Response:
+    return response(
+        {
+            "operation_id": operation_id,
+            "uid": uid,
+            "result": "completed",
+            "replayed": replayed,
+        }
     )
 
 
@@ -220,14 +238,7 @@ class BridgeView(HomeAssistantView):
             "title": title,
             "items": items,
         }
-        if (
-            len(
-                json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode(
-                    "utf-8"
-                )
-            )
-            > MAX_RESPONSE_BYTES
-        ):
+        if len(_encode_payload(payload)) > MAX_RESPONSE_BYTES:
             raise BridgeError(413, "response_too_large")
         return payload
 
@@ -268,14 +279,7 @@ class BridgeView(HomeAssistantView):
             if receipt["uid"] != uid:
                 raise BridgeError(409, "operation_conflict")
             if receipt["state"] == "completed":
-                return response(
-                    {
-                        "operation_id": operation_id,
-                        "uid": uid,
-                        "result": "completed",
-                        "replayed": True,
-                    }
-                )
+                return _completion_response(operation_id, uid, replayed=True)
         elif len(runtime.data["receipts"]) >= MAX_RECEIPTS:
             raise BridgeError(507, "receipt_capacity_reached")
         item = await self.find_item(runtime, uid)
@@ -304,14 +308,7 @@ class BridgeView(HomeAssistantView):
         updated = deepcopy(runtime.data)
         updated["receipts"][operation_id]["state"] = "completed"
         await runtime.save(updated)
-        return response(
-            {
-                "operation_id": operation_id,
-                "uid": uid,
-                "result": "completed",
-                "replayed": replayed,
-            }
-        )
+        return _completion_response(operation_id, uid, replayed=replayed)
 
 
 class ItemsView(BridgeView):
