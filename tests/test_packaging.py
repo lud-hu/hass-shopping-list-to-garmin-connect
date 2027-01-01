@@ -51,6 +51,22 @@ class PackagingTests(unittest.TestCase):
             values, {"baseUrl": "", "keyId": "", "watchKey": "", "bindingId": ""}
         )
 
+    def test_release_version_name_license_and_privacy(self):
+        version = (ROOT / "VERSION").read_text().strip()
+        manifest = json.loads((COMPONENT / "manifest.json").read_text())
+        self.assertEqual(manifest["version"], version)
+        strings = ET.parse(
+            ROOT / "garmin" / "resources" / "strings" / "strings.xml"
+        ).getroot()
+        self.assertEqual(
+            strings.find("string[@id='AppName']").text, "Hass Shopping List"
+        )
+        self.assertTrue((ROOT / "LICENSE").read_text().startswith("MIT License\n"))
+        self.assertIn(
+            "Hass Shopping List Privacy Policy", (ROOT / "PRIVACY.md").read_text()
+        )
+        self.assertTrue((ROOT / "docs" / "API.md").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,5 @@
 <strings>
-    <string id="AppName">Shopping List</string>
+    <string id="AppName">Hass Shopping List</string>
     <string id="BaseUrl">HTTPS origin (no path)</string>
     <string id="KeyId">Watch key ID</string>
     <string id="WatchKey">Watch secret (cleared after saving)</string>

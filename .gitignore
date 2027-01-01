@@ -15,3 +15,8 @@ garmin/bin/
 garmin/private/
 /opencode.json
 /opencode.jsonc
+/dist/
+/docs/RELEASING.md
+/docs/STORE_LISTING.md
+/docs/IMPLEMENTATION.md
+/garmin/tests/fr965-results.log

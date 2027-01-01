@@ -1,4 +1,4 @@
-# Forerunner 965 Shopping List
+# Hass Shopping List For Forerunner 965
 
 Connect IQ device app, Monkey C, `fr965`, minimum API 3.2.0. All files for the watch are contained in this directory. The app reads one list and completes existing items only. There is no toggle, reopen, create, delete, background service, or general Home Assistant token support.
 
@@ -22,7 +22,13 @@ Alternatively set `MONKEYC` to the compiler executable, or put `monkeyc` on `PAT
 
 `tests/SyncTests.mc` contains 20 tests exercising production engine logic with fake persistence and captured requests: durable-before-checkbox ordering, full-read-before-replay, receipt retrieval, open-only/completed-item reconciliation, lost-reply/reopened-item safety, the 100-open-item boundary, age confirmation, stale callbacks, authentication stops, POST backoff, failed queue-removal persistence, UID-based selection after list changes, the 20-second polling boundary, and JSON/header validation. Test credentials are fake and cannot reach any server.
 
-`tests/LayoutTests.mc` adds six tests using the real simulator font measurements. They exercise setup, empty, long/error lists, five-row scrolling, START-button completion, word wrapping and detail scrolling, asserting that text/checkbox rectangles remain inside an inset circle and that text does not overlap. Only the selection background intentionally extends to the physical screen edge. Total: 26 tests.
+`tests/LayoutTests.mc` adds seven tests using the real simulator font measurements. They exercise setup, empty, long/error lists, five-row scrolling, START-button completion, word wrapping, status scrolling, the app name and the five-action menu, asserting that text/checkbox rectangles remain inside an inset circle and that text does not overlap. Only the selection background intentionally extends to the physical screen edge. Total: 27 tests.
+
+## Public Release
+
+From the repository root, run `PRIVATE_BUILD=0 TEST_BUILD=0 python3 scripts/build_release.py` with `CIQ_SDK_HOME` and an external `DEVELOPER_KEY` configured. The macOS/Linux builder requires Python 3.11+ and Java 11+. It produces the credential-free `dist/HassShoppingList-1.1.0.iq`, `dist/HassShoppingList-fr965-1.1.0.prg`, a runtime-only HA ZIP and checksums. The IQ is the Garmin Store upload file; a USB PRG is not. Verify checksums with `shasum -a 256 -c SHA256SUMS` from `dist/`. Nothing is published automatically.
+
+Keep the production app ID and private signing key stable for updates. Back up the key securely outside the repository. Review the [privacy policy](../PRIVACY.md), [security model](../SECURITY.md) and [Garmin publishing documentation](https://developer.garmin.com/connect-iq/articles/core-topics/Publishing_to_the_Store.html) before distribution. Complete pending sync work before switching installation methods; do not assume sideload-to-Store migration preserves app data.
 
 ## Visual Preview
 
@@ -73,16 +79,15 @@ For USB installation use Garmin's documented sideload workflow: place the privat
 | --- | --- |
 | UP / DOWN | Select previous / next item |
 | Top-right START | Tick and queue completion for selected UID; repeated presses do not duplicate pending work |
-| BACK | Exit (or return from menu/details) |
+| BACK | Exit (or return from menu/status) |
 | Hold UP / MENU | Open app menu |
-| Menu: Item details | Full title; UP/DOWN scroll wrapped text |
 | Menu: Sync status | Full status/error text |
 | Menu: Refresh | Full read now; does not override an authentication/permanent stop |
 | Menu: Confirm old operations | Explicit confirmation permits old work for the next 24 hours |
 | Menu: Retry stopped sync | Explicit retry after correcting server/settings; keeps work |
 | Menu: Discard pending queue | Destructive, separate confirmation; never undoes server completions |
 
-The round 454 x 454 shopping screen is a full-screen, headerless list, similar to Garmin's activity picker: five large single-line rows, one flat selection highlight and checkboxes. Every checkbox and label shares a fixed left column based on the narrowest visible screen area; only the right-hand text limit varies with the circle. Long names have an intentional ellipsis; full text is available through **Item details**. There are no persistent title, metadata, counter or status bars. A yellow tick is pending. A yellow `~` at the selected row means cached/stale data, and a red `!` means sync is stopped. **Sync status** in the menu shows the complete message, pending count and cache age; the menu title identifies the list. Setup and empty states are separate, with a cached empty result explicitly identified when offline/stopped. Touch is intentionally not required or implemented.
+The round 454 x 454 shopping screen is a full-screen, headerless list, similar to Garmin's activity picker: five large single-line rows, one flat selection highlight and checkboxes. Every checkbox and label shares a fixed left column based on the narrowest visible screen area; only the right-hand text limit varies with the circle. Long names have an intentional ellipsis; full names remain available in HA. Item details is intentionally absent from the menu. There are no persistent title, metadata, counter or status bars. A yellow tick is pending. A yellow `~` at the selected row means cached/stale data, and a red `!` means sync is stopped. **Sync status** in the menu shows the complete message, pending count and cache age; the menu title identifies the list. Setup and empty states are separate, with a cached empty result explicitly identified when offline/stopped. Touch is intentionally not required or implemented.
 
 ## Protocol
 
@@ -97,7 +102,7 @@ POST parameters are exactly `{binding_id, uid, operation_id}`. `Communications.m
 
 ## Persistence And Sync
 
-`ShoppingApp.mc` owns lifecycle/settings. `SyncEngine.mc` owns persistence, credential isolation, HTTP validation, queue reconciliation and the foreground state machine. `ShoppingView.mc` owns the round-screen UI, button delegates, menu confirmations and scrollable details. `BridgeReply` captures the generation for each callback; configuration changes and view suspension invalidate old callbacks and cancel transport requests.
+`ShoppingApp.mc` owns lifecycle/settings. `SyncEngine.mc` owns persistence, credential isolation, HTTP validation, queue reconciliation and the foreground state machine. `ShoppingView.mc` owns the round-screen UI, button delegates, menu confirmations and scrollable sync status. `BridgeReply` captures the generation for each callback; configuration changes and view suspension invalidate old callbacks and cancel transport requests.
 
 Independent `Application.Storage` records:
 
@@ -120,9 +125,9 @@ Normal foreground refresh is every 20 seconds. Transient errors use 5, 15, 30 an
 
 ## Verification Status
 
-Verified on 2026-12-29 using the official Connect IQ SDK **9.3.1**, distribution `connectiq-sdk-mac-9.3.1-2026-12-07-7ab200325`, OpenJDK 23.0.2, and a temporary RSA signing key in PKCS#8 DER format. The tested SDK was extracted into a temporary directory and selected explicitly through `CIQ_SDK_HOME`; these results do not depend on whichever SDK the SDK Manager marks as current.
+Reference toolchain: official Connect IQ SDK **9.3.1**, OpenJDK 23.0.2 and the Forerunner 965 device profile. Select your installed SDK explicitly through `CIQ_SDK_HOME` and use your own private PKCS#8 DER signing key.
 
-After the official Forerunner 965 profile was installed through SDK Manager, both **`fr965`-targeted** builds completed with `BUILD SUCCESSFUL`. The latest official simulator run of `bin/ShoppingList-test.prg` on **`fr965`** passed **26 tests, 0 failed, 0 errors**, recorded in `tests/fr965-results.log`. This includes open-only snapshot/replay compatibility and the six rendering/interaction regression tests added after a user screenshot exposed font overlap and circular-edge clipping. The build retains dynamic-container type-inference warnings; the settings property references and 65 x 65 launcher icon no longer produce resource warnings. The shell wrapper passed `sh -n`, and the manifest/resources passed XML well-formedness checks.
+The reference **fr965** simulator run passes **27 tests, 0 failed, 0 errors**, including open-only snapshot/replay compatibility and rendering/menu regression tests. The 1.1.0 release-mode PRG and signed IQ compile and pass archive/default-settings inspection. Dynamic-container type-inference warnings remain. Simulator tests and artifact inspection do not certify every phone/network/firmware combination or the Store settings workflow. Generated compiler and simulator logs are local artifacts, not source files.
 
 Updating HA from integration 1.0.0 to 1.0.1 does not require replacing the watch PRG or credentials. After updating and restarting HA, clear a previous size-error halt with **Retry stopped sync** in the watch menu, not ordinary Refresh. Pending operations and receipt IDs must be retained.
 
@@ -137,10 +142,6 @@ PRIVATE_BUILD=0 TEST_BUILD=1 sh scripts/build.sh
 "$CIQ_SDK_HOME/bin/monkeydo" bin/ShoppingList.prg fr965
 ```
 
-The gitignored targeted artifacts are `bin/ShoppingList.prg`, `bin/ShoppingList-test.prg`, `bin/fr965-build.log`, `bin/fr965-test-build.log`, and `bin/fr965-app-launch.log`. The ordinary app was built with `PRIVATE_BUILD=0` from the default resources, whose four provisioning properties are empty: **the binary contains no provisioned watch credential**. The signing key remains private outside the repository. To prepare a credential-bearing private test build, follow Private USB Sideload above and retain the same signing key for updates.
-
-The private USB provisioning helper was also executed with clearly fake settings (`https://example.invalid` and fake key/binding/secret values), and `PRIVATE_BUILD=1 TEST_BUILD=0 sh scripts/build.sh` compiled successfully for `fr965` with SDK 9.3.1; the fake values were confirmed in the compiled PRG, the generated fake private inputs were removed, and the ordinary unprovisioned PRG was rebuilt with all four defaults verified empty. No real credential or USB transfer was tested.
-
-The original launch smoke check did not inspect the screen and missed clipping defects. A subsequent user screenshot exposed those defects, and a second screenshot confirmed the metric-based clipping fix. The shopping screen was then simplified to the requested full-screen activity-picker style. Automated font/bounds/interaction checks pass for that design; screenshot and physical-watch review are separate from those checks. macOS Accessibility and automated screen capture remain unavailable in this session.
+Build outputs under `bin/` and `dist/` are gitignored. Ordinary and release builds use the empty default settings; private USB builds include the credential you enter. Do not distribute a private build. Keep credentials and signing keys out of logs, issue reports and version control.
 
 Before use, test on the real 965 with a scoped test credential. Cover 20/50/100-item lists and long Unicode titles; duplicate summaries; storage-full failures; offline restart; response lost after successful POST followed by reopen; missing UID; same-binding secret rotation; blocked URL/binding/key-ID switches; 24-hour age and clock rollback; permanent HTTP errors; Garmin Connect with a locked phone over cellular/VPN; and TLS failures. Measure memory with representative near-20-KB responses. No real-device, on-device memory/performance, visual-rendering, or real mobile HTTPS transport success is claimed here.

@@ -172,16 +172,18 @@ class ShoppingDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
     function onBack() { WatchUi.popView(WatchUi.SLIDE_IMMEDIATE); return true; }
-    function onMenu() {
-        var title = engine.cache == null ? "Shopping List" : engine.cache["data"]["title"];
+    function createMenu() {
+        var title = engine.cache == null ? WatchUi.loadResource(Rez.Strings.AppName) : engine.cache["data"]["title"];
         var menu = new WatchUi.Menu2({:title => title});
         menu.addItem(new WatchUi.MenuItem("Refresh", "Read server now", :refresh, {}));
-        menu.addItem(new WatchUi.MenuItem("Item details", "Full selected title", :detail, {}));
         menu.addItem(new WatchUi.MenuItem("Sync status", "Full status / errors", :status, {}));
         menu.addItem(new WatchUi.MenuItem("Confirm old operations", "Review before sending", :old, {}));
         menu.addItem(new WatchUi.MenuItem("Retry stopped sync", "After fixing server/settings", :retry, {}));
         menu.addItem(new WatchUi.MenuItem("Discard pending queue", "Required for list switch", :discard, {}));
-        WatchUi.pushView(menu, new ShoppingMenuDelegate(engine), WatchUi.SLIDE_UP);
+        return menu;
+    }
+    function onMenu() {
+        WatchUi.pushView(createMenu(), new ShoppingMenuDelegate(engine), WatchUi.SLIDE_UP);
         return true;
     }
 }
@@ -195,19 +197,15 @@ class ShoppingMenuDelegate extends WatchUi.Menu2InputDelegate {
             // Refresh does not lift a permanent/authentication stop.
             if (engine.queue != null && engine.queue["halt"] == null) { engine.refresh(); }
             WatchUi.popView(WatchUi.SLIDE_DOWN);
-        } else if (id == :detail || id == :status) {
+        } else if (id == :status) {
             var value = engine.message + "\nPending: " + engine.pendingCount().toString();
             if (engine.cache != null) {
                 var age = engine.now() - engine.cache["readAt"];
                 if (age < 0) { age = 0; }
                 value += "\nCache age: " + (age / 60).toString() + "m";
             } else { value += "\nNo saved list"; }
-            if (id == :detail) {
-                var selected = engine.selectedItem();
-                value = selected == null ? "No item selected" : selected["summary"];
-            }
-            var detail = new ShoppingDetail(value);
-            WatchUi.pushView(detail, new DetailDelegate(detail), WatchUi.SLIDE_UP);
+            var status = new ShoppingStatusView(value);
+            WatchUi.pushView(status, new StatusDelegate(status), WatchUi.SLIDE_UP);
         } else {
             var title = "Retry stopped sync?";
             var subtitle = "Queue will be preserved";
@@ -234,7 +232,7 @@ class ConfirmDelegate extends WatchUi.Menu2InputDelegate {
     }
 }
 
-class ShoppingDetail extends WatchUi.View {
+class ShoppingStatusView extends WatchUi.View {
     var value;
     var offset = 0;
     var total = 0;
@@ -262,14 +260,14 @@ class ShoppingDetail extends WatchUi.View {
             ShoppingText.centered(dc, top+i*(lineHeight+6), font, wrapped[offset+i]);
         }
         dc.setColor(0x51dfb1, Graphics.COLOR_BLACK);
-        ShoppingText.centered(dc, titleY, font, "Details");
+        ShoppingText.centered(dc, titleY, Graphics.FONT_XTINY, "Sync status");
         ShoppingText.centered(dc, footerY, Graphics.FONT_XTINY, "UP/DOWN");
     }
 }
 
-class DetailDelegate extends WatchUi.BehaviorDelegate {
+class StatusDelegate extends WatchUi.BehaviorDelegate {
     var view;
-    function initialize(detail) { BehaviorDelegate.initialize(); view = detail; }
+    function initialize(status) { BehaviorDelegate.initialize(); view = status; }
     function onNextPage() {
         if (view.offset + view.pageSize < view.total) { view.offset += 1; }
         WatchUi.requestUpdate(); return true;

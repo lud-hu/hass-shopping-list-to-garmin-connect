@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Test;
+import Toybox.WatchUi;
 
 // Measure real device fonts while recording the production view's draw calls.
 class LayoutDc {
@@ -130,22 +131,37 @@ function emptyListLayoutFitsRoundScreen(logger) {
 }
 
 (:test)
-function detailLayoutAndScrollFitRoundScreen(logger) {
+function statusLayoutAndScrollFitRoundScreen(logger) {
     var value = "";
     for (var i = 0; i < 60; i++) { value += "Long product title "; }
-    var detail = new ShoppingDetail(value);
+    var detail = new ShoppingStatusView(value);
     var dc = new LayoutDc(logger);
     detail.render(dc);
     Test.assert(detail.pageSize > 0);
     Test.assert(detail.total > detail.pageSize);
     Test.assert(dc.contains("UP/DOWN"));
-    var delegate = new DetailDelegate(detail);
+    Test.assert(dc.contains("Sync status"));
+    var delegate = new StatusDelegate(detail);
     for (var row = 0; row < detail.total; row++) { delegate.onNextPage(); }
     detail.render(dc);
     Test.assertEqual(detail.offset + detail.pageSize, detail.total);
     delegate.onPreviousPage();
     detail.render(dc);
     Test.assertEqual(detail.offset + detail.pageSize, detail.total - 1);
+    return true;
+}
+
+(:test)
+function menuHasOnlyRequiredActionsAndNewAppName(logger) {
+    Test.assertEqual(WatchUi.loadResource(Rez.Strings.AppName), "Hass Shopping List");
+    var engine = new TestSyncEngine();
+    var menu = new ShoppingDelegate(engine).createMenu();
+    var expected = [:refresh, :status, :old, :retry, :discard];
+    Test.assertEqual(menu.findItemById(:detail), -1);
+    for (var i = 0; i < expected.size(); i++) {
+        Test.assertEqual(menu.getItem(i).getId(), expected[i]);
+    }
+    Test.assert(menu.getItem(expected.size()) == null);
     return true;
 }
 
