@@ -404,7 +404,6 @@ def build_release(root=ROOT, environ=None):
                 "strings.json",
                 "translations/en.json",
                 "brand/icon.png",
-                "brand/icon.svg",
             )
         ]
         files.append(Path("LICENSE"))

@@ -1,6 +1,6 @@
 """Real HA API tests, run separately with Python 3.13 and HA 2025.1.0.
 
-Run with: python -I tests/test_real_ha.py
+Run with: python -I tests/home_assistant/test_real_ha.py
 Only frontend registration, integration discovery and HTTP user injection are
 stubbed. Entity services, flow managers, auth registry, HTTP views and Store are real.
 """
@@ -36,7 +36,7 @@ from homeassistant.helpers.http import current_request
 from homeassistant.helpers.storage import Store
 from homeassistant.util.file import WriteError
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 integration = importlib.import_module("custom_components.garmin_shopping_list_bridge")
 api = importlib.import_module(f"{integration.__name__}.api")
 flows = importlib.import_module(f"{integration.__name__}.config_flow")

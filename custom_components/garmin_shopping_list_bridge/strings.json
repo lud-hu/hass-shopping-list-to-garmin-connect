@@ -30,7 +30,7 @@
       }
     },
     "abort": {
-      "admin_required": "An authenticated Home Assistant administrator is required.",
+      "admin_required": "Only a signed-in Home Assistant administrator can manage watch credentials.",
       "entry_unavailable": "The integration entry is not loaded. Load it before managing credentials.",
       "storage_unavailable": "Credential storage failed. Access is disabled until the integration is successfully reloaded.",
       "credential_changed": "The credential changed during this flow. Start again.",

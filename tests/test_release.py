@@ -64,7 +64,6 @@ class ReleaseTests(unittest.TestCase):
         for name in ("strings.json", "translations/en.json"):
             self.write(self.component / name, "{}")
         self.write(self.component / "brand/icon.png", b"PNG fixture")
-        self.write(self.component / "brand/icon.svg", "<svg/>")
         # This is deliberately not key material. The mocked compiler never opens it.
         self.key = self.base / "signing-path-only.der"
         self.key.touch(mode=0o600)
@@ -197,7 +196,6 @@ class ReleaseTests(unittest.TestCase):
                             "strings.json",
                             "translations/en.json",
                             "brand/icon.png",
-                            "brand/icon.svg",
                         )
                     ),
                     "LICENSE",
